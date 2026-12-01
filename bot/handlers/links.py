@@ -7,7 +7,7 @@ from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery, FSInputFile
 from aiogram.fsm.context import FSMContext
 
-from core.security import is_valid_url, URLValidationError
+from core.security import is_valid_url, validate_url_security, URLValidationError
 from services.platform_adapters.registry import adapter_registry
 from utils.texts import get_text
 from bot.keyboards.inline import (
@@ -18,13 +18,14 @@ from bot.keyboards.inline import (
 from bot.keyboards.callbacks import MediaActionCallback
 from database.repositories.history import HistoryRepository
 from services.media_downloader import download_direct_media, MediaDownloadError
+from bot.filters.link import LinkFilter
 
 logger = logging.getLogger(__name__)
 
 router = Router(name="links")
 
 
-@router.message(F.text)
+@router.message(F.text, LinkFilter())
 async def handle_text_message(message: Message, urls: List[str], db: Any, user: Any, lang: str, **kwargs) -> None:
     """Handle messages containing URLs."""
     if not urls:
@@ -39,7 +40,11 @@ async def process_url(message: Message, url: str, db: Any, user: Any, lang: str)
     """Process a single URL through platform adapters."""
     try:
         # Validate URL
-        is_valid_url(url)
+        if not is_valid_url(url):
+            raise URLValidationError("Invalid URL format")
+        safe, security_error = await validate_url_security(url)
+        if not safe:
+            raise URLValidationError(security_error or "Unsafe URL")
     except URLValidationError as e:
         await message.reply(get_text("error_invalid_url", lang).format(error=str(e)))
         logger.warning("Invalid URL from user %d: %s - %s", user.id, url, e)
