@@ -75,3 +75,6 @@ async def bot_status():
         "database_connected": db_connected,
         "last_updated": datetime.utcnow().isoformat(),
     }
+
+# Compatibility export used by the routes package.
+health_router = router
