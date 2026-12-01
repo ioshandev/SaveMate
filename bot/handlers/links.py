@@ -80,7 +80,7 @@ async def process_url(message: Message, url: str, db: Any, user: Any, lang: str)
         response = format_metadata(metadata, lang)
         # Keep the source URL in a Telegram text-link entity, not callback_data
         # (Telegram limits callback payloads to 64 bytes).
-        response += f'\\n\\n<a href="{html.escape(url, quote=True)}">Open original media</a>'
+        response += f'\n\n<a href="{html.escape(url, quote=True)}">Open original media</a>'
         keyboard = get_media_result_keyboard(
             platform=metadata.platform,
             url=url,
