@@ -94,7 +94,7 @@ export default function Login({ onLogin, status }: LoginProps) {
                 required
                 value={apiKey}
                 onChange={(e) => setApikey(e.target.value)}
-                className="absolute inset-x-0 top-0 mx-auto w-full rounded-lg border border-slate-700 bg-slate-800 py-3 pl-10 pr-4 text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                className="w-full rounded-lg border border-slate-700 bg-slate-800 py-3 pl-10 pr-4 text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                 placeholder="Enter your API key"
               />
             </div>
