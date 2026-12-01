@@ -6,7 +6,7 @@ import asyncio
 import mimetypes
 import re
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urlparse, urljoin
 
 import aiohttp
 
@@ -60,7 +60,7 @@ async def download_direct_media(url: str):
                 response.release()
                 if not location or redirect_count >= MAX_REDIRECTS:
                     raise MediaDownloadError("The media host redirected too many times.")
-                current_url = str(response.url.join(aiohttp.client_reqrep.URL(location)))
+                current_url = urljoin(current_url, location)
                 continue
             break
 
