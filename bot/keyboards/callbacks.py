@@ -269,7 +269,7 @@ class CallbackDataFilter(BaseFilter):
 
             mock_data = ParsedCallbackData(parsed)
             # MagicFilter expects a TelegramObject, so we need to work with it
-            result = await self.magic_filter(mock_data)
+            result = self.magic_filter.resolve(mock_data)
             if not result:
                 return False
 
