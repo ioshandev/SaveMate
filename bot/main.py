@@ -80,7 +80,7 @@ async def periodic_cleanup():
     while True:
         try:
             await asyncio.sleep(3600)  # Every hour
-            removed = await cleanup_old_temp_files(max_age_hours=24)
+            removed = await cleanup_old_temp_files()
             if removed > 0:
                 logger.info("Cleaned up %d temporary files", removed)
         except asyncio.CancelledError:
