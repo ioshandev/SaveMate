@@ -117,10 +117,12 @@ async def main() -> None:
     )
     dp = Dispatcher(storage=MemoryStorage())
 
-    # Register middlewares (order matters!)
-    dp.update.middleware(DatabaseMiddleware())
-    dp.update.middleware(UserMiddleware())
-    dp.update.middleware(ThrottlingMiddleware())
+    # Register on message/callback observers: update-level middleware receives
+    # an Update wrapper, while these middlewares expect Message/CallbackQuery.
+    for observer in (dp.message, dp.callback_query):
+        observer.middleware(DatabaseMiddleware())
+        observer.middleware(UserMiddleware())
+        observer.middleware(ThrottlingMiddleware())
 
     # Register routers
     dp.include_router(start.router)
