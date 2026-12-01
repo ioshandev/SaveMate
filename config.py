@@ -31,13 +31,10 @@ class Config:
     @classmethod
     def from_env(cls) -> "Config":
         bot_token = os.getenv("BOT_TOKEN", "").strip()
-        if not bot_token:
-            raise ValueError("BOT_TOKEN is required")
-
+        # Keep configuration importable by the standalone Web API. The bot
+        # entry point performs the required-token check before polling.
         admin_ids_str = os.getenv("ADMIN_IDS", "").strip()
         admin_ids = parse_comma_separated_ints(admin_ids_str)
-        if not admin_ids:
-            raise ValueError("ADMIN_IDS is required (comma-separated list of user IDs)")
 
         ai_api_key = os.getenv("AI_API_KEY", "").strip() or None
         ai_base_url = os.getenv("AI_BASE_URL", "https://api.openai.com/v1").strip()
