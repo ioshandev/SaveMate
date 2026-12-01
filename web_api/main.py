@@ -19,7 +19,7 @@ from database.db import get_db, close_db, init_db
 from database.repositories.stats import StatsRepository
 from database.repositories.users import UserRepository
 from database.repositories.history import HistoryRepository
-from core.config import web_config
+from web_api.core.config import web_config
 
 # Setup logging
 logging.basicConfig(
