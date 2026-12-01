@@ -95,7 +95,7 @@ class DirectAdapter(BaseAdapter):
         try:
             session = await self._get_session()
             # Use HEAD request to get metadata without downloading
-            async with session.head(url, allow_redirects=True) as resp:
+            async with session.head(url, allow_redirects=False) as resp:
                 if resp.status != 200:
                     self.logger.warning("Direct URL HEAD request failed: %s - %s", url, resp.status)
                     return None
