@@ -252,7 +252,7 @@ class CallbackDataFilter(BaseFilter):
         self.callback_class = callback_class
         self.magic_filter = magic_filter
 
-    async def __call__(self, callback: CallbackQuery) -> Union[bool, MagicFilter]:
+    async def __call__(self, callback: CallbackQuery) -> Union[bool, dict[str, Any]]:
         """Check if callback data matches the filter conditions."""
         parsed = unpack_callback(callback.data)
         if parsed is None:
@@ -270,9 +270,12 @@ class CallbackDataFilter(BaseFilter):
             mock_data = ParsedCallbackData(parsed)
             # MagicFilter expects a TelegramObject, so we need to work with it
             result = await self.magic_filter(mock_data)
-            return result
+            if not result:
+                return False
 
-        return True
+        # aiogram filters must return a mapping to inject parsed callback
+        # data into handlers that declare a callback_data parameter.
+        return {"callback_data": parsed}
 
 
 # Utility functions
