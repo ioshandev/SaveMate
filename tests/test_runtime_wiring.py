@@ -1,6 +1,9 @@
+from datetime import datetime, timezone
+
 import pytest
 from types import SimpleNamespace
 from aiogram import F
+from aiogram.types import Chat, Message
 
 from bot.keyboards.callbacks import MainMenuCallback
 from bot.filters.link import LinkFilter
@@ -13,14 +16,21 @@ async def test_callback_filter_injects_parsed_data():
     assert result["callback_data"].section == "media"
 
 
+def make_message(text):
+    return Message(
+        message_id=1,
+        date=datetime.now(timezone.utc),
+        chat=Chat(id=1, type="private"),
+        text=text,
+    )
+
+
 @pytest.mark.asyncio
 async def test_link_filter_returns_extracted_urls():
-    message = SimpleNamespace(text="Here is https://example.com/photo.jpg", caption=None)
-    result = await LinkFilter(validate=False)(message)
+    result = await LinkFilter(validate=False)(make_message("Here is https://example.com/photo.jpg"))
     assert result["urls"] == ["https://example.com/photo.jpg"]
 
 
 @pytest.mark.asyncio
 async def test_link_filter_ignores_messages_without_links():
-    message = SimpleNamespace(text="hello there", caption=None)
-    assert await LinkFilter(validate=False)(message) is False
+    assert await LinkFilter(validate=False)(make_message("hello there")) is False
