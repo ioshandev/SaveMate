@@ -62,8 +62,17 @@ CREATE INDEX IF NOT EXISTS idx_favorites_user_id ON favorites(user_id);
 """
 
 
+def get_database_path() -> Path:
+    """Resolve the shared SQLite path, allowing the API to override it."""
+    import os
+    configured = os.getenv("WEB_API_DB_PATH") or os.getenv("DATABASE_PATH")
+    if configured:
+        return Path(configured).expanduser().resolve()
+    return Path(config.database_path).expanduser().resolve()
+
+
 async def init_db() -> None:
-    db_path = Path(config.database_path) if isinstance(config.database_path, str) else config.database_path
+    db_path = get_database_path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
     async with aiosqlite.connect(db_path) as db:
@@ -73,14 +82,16 @@ async def init_db() -> None:
 
 
 async def get_db() -> aiosqlite.Connection:
-    db_path = Path(config.database_path) if isinstance(config.database_path, str) else config.database_path
+    db_path = get_database_path()
     db = await aiosqlite.connect(db_path)
     db.row_factory = aiosqlite.Row
     return db
 
 
-async def close_db(db: aiosqlite.Connection) -> None:
-    await db.close()
+async def close_db(db: aiosqlite.Connection | None = None) -> None:
+    """Close a connection when supplied; safe as a no-op for legacy callers."""
+    if db is not None:
+        await db.close()
 
 
 class _DbManager:
