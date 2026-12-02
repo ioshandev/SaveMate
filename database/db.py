@@ -175,7 +175,7 @@ async def get_db():
     database_url = os.getenv("DATABASE_URL", "").strip()
     if database_url:
         import asyncpg
-        return _PostgresConnection(await asyncpg.connect(database_url, command_timeout=30))
+        return _PostgresConnection(await asyncpg.connect(database_url, command_timeout=30, ssl="require"))
     db = await aiosqlite.connect(get_database_path())
     db.row_factory = aiosqlite.Row
     return db

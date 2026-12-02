@@ -1,0 +1,10 @@
+{
+  "installCommand": "if [ -d web_ui ]; then cd web_ui; fi && npm install",
+  "buildCommand": "if [ -d web_ui ]; then cd web_ui; fi && npm run build",
+  "outputDirectory": "web_ui/dist",
+  "functions": {
+    "api/**/*.py": {
+      "maxDuration": 60
+    }
+  }
+}
