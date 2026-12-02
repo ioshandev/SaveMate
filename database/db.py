@@ -156,7 +156,7 @@ async def init_db() -> None:
     database_url = os.getenv("DATABASE_URL", "").strip()
     if database_url:
         import asyncpg
-        connection = await asyncpg.connect(database_url, command_timeout=30)
+        connection = await asyncpg.connect(database_url, command_timeout=30, ssl="require")
         try:
             await connection.execute(POSTGRES_SCHEMA)
         finally:
