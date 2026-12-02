@@ -37,14 +37,17 @@ export default function Login({ onLogin, status }: LoginProps) {
     }
 
     setLoading(true);
+    const candidateKey = apiKey.trim();
+    apiService.setApiKey(candidateKey);
 
     try {
-      // Test the API key by making a request
+      // Validate the entered key, not a stale/empty in-memory key.
       await apiService.getStats();
-      onLogin(apiKey);
+      onLogin(candidateKey);
       navigate(from, { replace: true });
     } catch (err: any) {
-      if (err.message?.includes('401') || err.message?.includes('Invalid API key')) {
+      apiService.setApiKey('');
+      if (err.message?.includes('401') || err.message?.includes('Invalid API key') || err.message?.includes('Missing authorization')) {
         setError('Invalid API key. Please check and try again.');
       } else if (err.message?.includes('403')) {
         setError('Access denied. Contact the administrator.');
@@ -91,7 +94,7 @@ export default function Login({ onLogin, status }: LoginProps) {
                 required
                 value={apiKey}
                 onChange={(e) => setApikey(e.target.value)}
-                className="absolute inset-x-0 top-0 mx-auto w-full rounded-lg border border-slate-700 bg-slate-800 py-3 pl-10 pr-4 text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                className="w-full rounded-lg border border-slate-700 bg-slate-800 py-3 pl-10 pr-4 text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                 placeholder="Enter your API key"
               />
             </div>

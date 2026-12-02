@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional, Union
 from aiogram.filters import BaseFilter
 from aiogram.types import Message, CallbackQuery
 
-from core.security import extract_urls, is_valid_url, URLValidationError
+from core.security import extract_urls, is_valid_url, validate_url_security, URLValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +52,13 @@ class LinkFilter(BaseFilter):
         valid_urls = []
         for url in urls:
             try:
+                if not is_valid_url(url):
+                    continue
                 if self.validate:
-                    is_valid_url(url)
+                    safe, error = await validate_url_security(url)
+                    if not safe:
+                        logger.warning("Unsafe URL filtered out: %s - %s", url, error)
+                        continue
                 valid_urls.append(url)
             except URLValidationError as e:
                 logger.warning("Invalid URL filtered out: %s - %s", url, e)

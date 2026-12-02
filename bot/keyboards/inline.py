@@ -112,7 +112,7 @@ def get_media_result_keyboard(
         builder.row(
             InlineKeyboardButton(
                 text="📥 Download",
-                callback_data=MediaActionCallback(action="download", platform=platform, url=url).pack()
+                callback_data=MediaActionCallback(action="download", platform=platform).pack()
             )
         )
     builder.row(

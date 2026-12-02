@@ -9,7 +9,7 @@ import aiosqlite
 from fastapi import Depends, HTTPException, Request, status as http_status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
-from web_api.core.config import config
+from web_api.core.config import web_config as config
 from database.db import get_db, close_db
 
 logger = logging.getLogger(__name__)

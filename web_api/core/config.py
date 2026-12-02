@@ -61,3 +61,6 @@ class WebConfig:
 
 # Global config instance
 web_config = WebConfig.from_env()
+
+# Backwards-compatible name used by API dependencies.
+config = web_config

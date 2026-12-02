@@ -1,12 +1,13 @@
 import logging
+import html
 from typing import Any, Dict, List
 
 from aiogram import Router, F
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, FSInputFile
 from aiogram.fsm.context import FSMContext
 
-from core.security import is_valid_url, URLValidationError
+from core.security import is_valid_url, validate_url_security, URLValidationError
 from services.platform_adapters.registry import adapter_registry
 from utils.texts import get_text
 from bot.keyboards.inline import (
@@ -16,13 +17,15 @@ from bot.keyboards.inline import (
 )
 from bot.keyboards.callbacks import MediaActionCallback
 from database.repositories.history import HistoryRepository
+from services.media_downloader import download_direct_media, MediaDownloadError
+from bot.filters.link import LinkFilter
 
 logger = logging.getLogger(__name__)
 
 router = Router(name="links")
 
 
-@router.message(F.text)
+@router.message(F.text, LinkFilter())
 async def handle_text_message(message: Message, urls: List[str], db: Any, user: Any, lang: str, **kwargs) -> None:
     """Handle messages containing URLs."""
     if not urls:
@@ -37,7 +40,11 @@ async def process_url(message: Message, url: str, db: Any, user: Any, lang: str)
     """Process a single URL through platform adapters."""
     try:
         # Validate URL
-        is_valid_url(url)
+        if not is_valid_url(url):
+            raise URLValidationError("Invalid URL format")
+        safe, security_error = await validate_url_security(url)
+        if not safe:
+            raise URLValidationError(security_error or "Unsafe URL")
     except URLValidationError as e:
         await message.reply(get_text("error_invalid_url", lang).format(error=str(e)))
         logger.warning("Invalid URL from user %d: %s - %s", user.id, url, e)
@@ -71,6 +78,9 @@ async def process_url(message: Message, url: str, db: Any, user: Any, lang: str)
 
         # Format response
         response = format_metadata(metadata, lang)
+        # Keep the source URL in a Telegram text-link entity, not callback_data
+        # (Telegram limits callback payloads to 64 bytes).
+        response += f'\n\n<a href="{html.escape(url, quote=True)}">Open original media</a>'
         keyboard = get_media_result_keyboard(
             platform=metadata.platform,
             url=url,
@@ -126,7 +136,34 @@ def format_duration(seconds: int) -> str:
 
 @router.callback_query(MediaActionCallback.filter(F.action == "download"))
 async def cb_media_download(callback: CallbackQuery, callback_data: MediaActionCallback, lang: str, **kwargs) -> None:
-    """Handle media download request."""
-    # This would trigger the download process
-    # For now, show a message that download is not yet implemented
-    await callback.answer(get_text("feature_coming_soon", lang), show_alert=True)
+    """Download a public direct-media URL supplied by the user."""
+    if callback_data.platform != "direct":
+        await callback.answer("Downloads are only enabled for direct media links.", show_alert=True)
+        return
+
+    message = callback.message
+    if message is None:
+        await callback.answer("The source message is unavailable.", show_alert=True)
+        return
+
+    source_url = next(
+        (entity.url for entity in (message.entities or []) if entity.type == "text_link" and entity.url),
+        None,
+    )
+    if not source_url:
+        await callback.answer("The original media link could not be found. Send it again.", show_alert=True)
+        return
+
+    await callback.answer("Preparing your media…")
+    try:
+        async for path, filename, mime_type, size in download_direct_media(source_url):
+            await callback.bot.send_document(
+                chat_id=callback.from_user.id,
+                document=FSInputFile(path, filename=filename),
+                caption=f"Downloaded by SaveMate • {size / (1024 * 1024):.1f} MB",
+            )
+    except MediaDownloadError as exc:
+        await callback.message.answer(str(exc))
+    except Exception:
+        logger.exception("Unexpected direct-media download failure")
+        await callback.message.answer("Download failed unexpectedly. Please try again later.")

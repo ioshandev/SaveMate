@@ -80,7 +80,7 @@ async def periodic_cleanup():
     while True:
         try:
             await asyncio.sleep(3600)  # Every hour
-            removed = await cleanup_old_temp_files(max_age_hours=24)
+            removed = await cleanup_old_temp_files()
             if removed > 0:
                 logger.info("Cleaned up %d temporary files", removed)
         except asyncio.CancelledError:
@@ -117,10 +117,12 @@ async def main() -> None:
     )
     dp = Dispatcher(storage=MemoryStorage())
 
-    # Register middlewares (order matters!)
-    dp.update.middleware(DatabaseMiddleware())
-    dp.update.middleware(UserMiddleware())
-    dp.update.middleware(ThrottlingMiddleware())
+    # Register on message/callback observers: update-level middleware receives
+    # an Update wrapper, while these middlewares expect Message/CallbackQuery.
+    for observer in (dp.message, dp.callback_query):
+        observer.middleware(DatabaseMiddleware())
+        observer.middleware(UserMiddleware())
+        observer.middleware(ThrottlingMiddleware())
 
     # Register routers
     dp.include_router(start.router)
