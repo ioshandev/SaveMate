@@ -74,7 +74,7 @@ def get_database_path() -> Path:
 
 
 def _postgres_sql(sql: str) -> str:
-    sql = re.sub(r"datetime\('now',\s*\?", "NOW() + ?::interval", sql, flags=re.IGNORECASE)
+    sql = re.sub(r"datetime\('now',\s*\?\)", "NOW() + ?::interval", sql, flags=re.IGNORECASE)
     sql = re.sub(
         r"datetime\('now',\s*'(-?\d+)\s+(days?|hours?|minutes?)'\)",
         lambda m: f"(NOW() + INTERVAL '{m.group(1)} {m.group(2)}')",
