@@ -1,0 +1,10 @@
+{
+  "installCommand": "cd web_ui && npm install",
+  "buildCommand": "cd web_ui && npm run build",
+  "outputDirectory": "web_ui/dist",
+  "functions": {
+    "api/**/*.py": {
+      "maxDuration": 60
+    }
+  }
+}
