@@ -1,6 +1,6 @@
 {
-  "installCommand": "cd web_ui && npm install",
-  "buildCommand": "cd web_ui && npm run build",
+  "installCommand": "if [ -d web_ui ]; then cd web_ui; fi && npm install",
+  "buildCommand": "if [ -d web_ui ]; then cd web_ui; fi && npm run build",
   "outputDirectory": "web_ui/dist",
   "functions": {
     "api/**/*.py": {
