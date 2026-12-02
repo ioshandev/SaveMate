@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS public.users (
     language TEXT NOT NULL DEFAULT 'en',
     registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     total_processed BIGINT NOT NULL DEFAULT 0,
-    notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    notifications_enabled SMALLINT NOT NULL DEFAULT 1,
     last_activity TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
