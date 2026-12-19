@@ -68,6 +68,25 @@ async def require_admin(authorization: str = Header(default="")) -> None:
         raise HTTPException(401, "Wrong password.")
 
 
+def db_hint(exc: Exception) -> str:
+    text = f"{type(exc).__name__}: {exc}"
+    password = env("DATABASE_URL").split("@")[0].split(":")[-1] if "@" in env("DATABASE_URL") else ""
+    if len(password) > 3:
+        text = text.replace(password, "***")
+    low = text.lower()
+    if not env("DATABASE_URL"):
+        advice = "DATABASE_URL is not set. Add it in Vercel and redeploy."
+    elif "tenant or user not found" in low:
+        advice = "The username must be postgres.YOUR_PROJECT_REF. Copy the Transaction pooler URI again."
+    elif "password authentication failed" in low:
+        advice = "Wrong database password. Reset it in Supabase and update DATABASE_URL."
+    elif "unreachable" in low or "gaierror" in low or "name or service" in low:
+        advice = "Use the Transaction pooler URI (host contains pooler.supabase.com), not the Direct connection."
+    else:
+        advice = "Check DATABASE_URL."
+    return f"{advice} [{text[:200]}]"
+
+
 async def database():
     global _db_ready
     try:
@@ -75,9 +94,9 @@ async def database():
             await init_db()
             _db_ready = True
         db = await get_db()
-    except Exception:
+    except Exception as exc:
         logger.exception("Database connection failed")
-        raise HTTPException(503, "Cannot connect to the database. Check DATABASE_URL.")
+        raise HTTPException(503, "Cannot connect to the database. " + db_hint(exc))
     try:
         yield db
     finally:

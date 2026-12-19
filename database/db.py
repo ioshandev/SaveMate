@@ -80,6 +80,36 @@ ALTER TABLE public.favorites ENABLE ROW LEVEL SECURITY;
 """
 
 
+def pg_connect_kwargs(url: str) -> dict:
+    """Parse DATABASE_URL by hand: tolerates raw special characters in the password,
+    a leftover [YOUR-PASSWORD] bracket pair and extra query options like ?pgbouncer=true."""
+    from urllib.parse import unquote
+    url = url.strip().strip("\"'")
+    if "://" not in url:
+        raise ValueError("DATABASE_URL must start with postgresql://")
+    rest = url.split("://", 1)[1].split("?", 1)[0]
+    if "@" not in rest:
+        raise ValueError("DATABASE_URL has no user:password@host part")
+    creds, hostpart = rest.rsplit("@", 1)
+    user, _, password = creds.partition(":")
+    if password.startswith("[") and password.endswith("]"):
+        password = password[1:-1]
+    hostport, _, database = hostpart.partition("/")
+    host, _, port = hostport.rpartition(":") if ":" in hostport else (hostport, "", "")
+    return {
+        "host": host or hostport, "port": int(port) if port.isdigit() else 5432,
+        "user": unquote(user), "password": unquote(password), "database": unquote(database) or "postgres",
+    }
+
+
+async def pg_connect():
+    import asyncpg
+    return await asyncpg.connect(
+        **pg_connect_kwargs(os.getenv("DATABASE_URL", "")),
+        command_timeout=30, ssl="require", statement_cache_size=0,
+    )
+
+
 def get_database_path() -> Path:
     configured = os.getenv("WEB_API_DB_PATH") or os.getenv("DATABASE_PATH")
     if os.getenv("VERCEL"):
@@ -170,8 +200,7 @@ class _PostgresConnection:
 async def init_db() -> None:
     database_url = os.getenv("DATABASE_URL", "").strip()
     if database_url:
-        import asyncpg
-        connection = await asyncpg.connect(database_url, command_timeout=30, ssl="require", statement_cache_size=0)
+        connection = await pg_connect()
         try:
             await connection.execute(POSTGRES_SCHEMA)
         finally:
@@ -189,8 +218,7 @@ async def init_db() -> None:
 async def get_db():
     database_url = os.getenv("DATABASE_URL", "").strip()
     if database_url:
-        import asyncpg
-        return _PostgresConnection(await asyncpg.connect(database_url, command_timeout=30, ssl="require", statement_cache_size=0))
+        return _PostgresConnection(await pg_connect())
     db = await aiosqlite.connect(get_database_path())
     db.row_factory = aiosqlite.Row
     return db
