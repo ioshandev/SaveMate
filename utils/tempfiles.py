@@ -10,7 +10,9 @@ from config import config
 
 logger = logging.getLogger(__name__)
 
-TEMP_DIR = Path("storage/temp").resolve()
+TEMP_DIR = (
+    Path(tempfile.gettempdir()) / "savemate" if os.getenv("VERCEL") else Path("storage/temp").resolve()
+)
 TEMP_DIR.mkdir(parents=True, exist_ok=True)
 
 

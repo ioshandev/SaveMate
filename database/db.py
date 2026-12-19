@@ -65,16 +65,31 @@ CREATE INDEX IF NOT EXISTS idx_history_user_id ON public.history(user_id);
 CREATE INDEX IF NOT EXISTS idx_history_created_at ON public.history(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_favorites_user_id ON public.favorites(user_id);
 CREATE INDEX IF NOT EXISTS idx_users_registered_at ON public.users(registered_at DESC);
+DO $$ BEGIN
+ IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
+   AND table_name='users' AND column_name='notifications_enabled' AND data_type='boolean') THEN
+  ALTER TABLE public.users ALTER COLUMN notifications_enabled DROP DEFAULT;
+  ALTER TABLE public.users ALTER COLUMN notifications_enabled TYPE SMALLINT USING notifications_enabled::int;
+  ALTER TABLE public.users ALTER COLUMN notifications_enabled SET DEFAULT 1;
+ END IF;
+END $$;
+-- Block Supabase's public REST API; the app connects as the table owner.
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.favorites ENABLE ROW LEVEL SECURITY;
 """
 
 
 def get_database_path() -> Path:
     configured = os.getenv("WEB_API_DB_PATH") or os.getenv("DATABASE_PATH")
+    if os.getenv("VERCEL"):
+        # Only /tmp is writable on Vercel. Data is temporary without DATABASE_URL.
+        return Path("/tmp/savemate.sqlite3")
     return Path(configured).expanduser().resolve() if configured else Path(config.database_path).expanduser().resolve()
 
 
 def _postgres_sql(sql: str) -> str:
-    sql = re.sub(r"datetime\('now',\s*\?\)", "NOW() + ?::interval", sql, flags=re.IGNORECASE)
+    sql = re.sub(r"datetime\('now',\s*\?\)", "NOW() + (?::text)::interval", sql, flags=re.IGNORECASE)
     sql = re.sub(
         r"datetime\('now',\s*'(-?\d+)\s+(days?|hours?|minutes?)'\)",
         lambda m: f"(NOW() + INTERVAL '{m.group(1)} {m.group(2)}')",
@@ -156,7 +171,7 @@ async def init_db() -> None:
     database_url = os.getenv("DATABASE_URL", "").strip()
     if database_url:
         import asyncpg
-        connection = await asyncpg.connect(database_url, command_timeout=30, ssl="require")
+        connection = await asyncpg.connect(database_url, command_timeout=30, ssl="require", statement_cache_size=0)
         try:
             await connection.execute(POSTGRES_SCHEMA)
         finally:
@@ -175,7 +190,7 @@ async def get_db():
     database_url = os.getenv("DATABASE_URL", "").strip()
     if database_url:
         import asyncpg
-        return _PostgresConnection(await asyncpg.connect(database_url, command_timeout=30, ssl="require"))
+        return _PostgresConnection(await asyncpg.connect(database_url, command_timeout=30, ssl="require", statement_cache_size=0))
     db = await aiosqlite.connect(get_database_path())
     db.row_factory = aiosqlite.Row
     return db

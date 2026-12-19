@@ -1,3 +1,4 @@
+import html
 import logging
 from typing import Any, Dict
 
@@ -18,7 +19,7 @@ from bot.keyboards.callbacks import AdminCallback, PaginationCallback, MainMenuC
 from bot.filters.admin import IsAdmin
 from database.repositories.stats import StatsRepository
 from database.repositories.users import UserRepository
-from core.ai_client import ai_client
+from core import ai_client as ai_module
 from core.media.ffmpeg import check_ffmpeg
 
 logger = logging.getLogger(__name__)
@@ -60,10 +61,10 @@ async def show_admin_panel(
         stats = await stats_repo.get_bot_stats()
 
     # Check AI status
-    ai_status = get_text("status_online", lang) if (ai_client and ai_client.is_available()) else get_text("status_offline", lang)
+    ai_status = get_text("status_online", lang) if (ai_module.ai_client and ai_module.ai_client.is_available()) else get_text("status_offline", lang)
 
     # Check FFmpeg status
-    ffmpeg_available = await check_ffmpeg()
+    ffmpeg_available = (await check_ffmpeg())[0]
     ffmpeg_status = get_text("status_online", lang) if ffmpeg_available else get_text("status_offline", lang)
 
     text = get_text("admin_panel", lang).format(
@@ -98,6 +99,7 @@ async def cb_admin_stats(callback: CallbackQuery, db: Any, lang: str, **kwargs) 
 
     text = get_text("admin_detailed_stats", lang).format(
         total_users=stats.get("total_users", 0),
+        active_users=stats.get("active_users_24h", 0),
         active_users_24h=stats.get("active_users_24h", 0),
         active_users_7d=stats.get("active_users_7d", 0),
         total_processed=stats.get("total_processed", 0),
@@ -183,7 +185,7 @@ async def cb_admin_user_info(
         language=user.language,
         notifications="ON" if user.notifications_enabled else "OFF",
         total_processed=user.total_processed,
-        created_at=user.created_at,
+        created_at=user.registered_at,
         last_activity=user.last_activity,
         history_count=stats.get("history_count", 0),
         favorites_count=stats.get("favorites_count", 0),
@@ -195,46 +197,39 @@ async def cb_admin_user_info(
 
 
 @router.callback_query(AdminCallback.filter(F.admin_action == "broadcast"))
-async def cb_admin_broadcast(callback: CallbackQuery, state: FSMContext, lang: str, **kwargs) -> None:
-    """Start broadcast message."""
-    await state.set_state(AdminStates.broadcast_message)
-    text = get_text("admin_broadcast_prompt", lang)
-    keyboard = get_back_keyboard("admin", lang)
-    await callback.message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
-    await callback.answer()
+async def cb_admin_broadcast(callback: CallbackQuery, lang: str, **kwargs) -> None:
+    """Explain how to broadcast (stateless, so it works on serverless)."""
+    await callback.answer("Send: /broadcast your message", show_alert=True)
 
 
-@router.message(AdminStates.broadcast_message, F.text)
-async def handle_broadcast_message(message: Message, state: FSMContext, db: Any, lang: str, **kwargs) -> None:
-    """Handle broadcast message."""
-    await state.clear()
+@router.message(Command("broadcast"))
+async def cmd_broadcast(message: Message, db: Any, lang: str, **kwargs) -> None:
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) < 2:
+        await message.answer("Usage: /broadcast your message")
+        return
 
-    user_repo = UserRepository(db)
-    users = await user_repo.get_all_users(limit=10000)  # Get all users
-
-    sent = 0
-    failed = 0
+    users = await UserRepository(db).get_all_users(limit=10000)
+    sent = failed = 0
     for user in users:
         try:
-            await message.bot.send_message(user.id, message.text, parse_mode="HTML")
+            await message.bot.send_message(user.id, parts[1], parse_mode=None)
             sent += 1
         except Exception as e:
             logger.warning("Failed to send broadcast to user %d: %s", user.id, e)
             failed += 1
 
-    text = get_text("admin_broadcast_done", lang).format(sent=sent, failed=failed)
-    keyboard = get_back_keyboard("admin", lang)
-    await message.answer(text, reply_markup=keyboard, parse_mode="HTML")
+    await message.answer(get_text("admin_broadcast_done", lang).format(sent=sent, failed=failed))
 
 
 @router.callback_query(AdminCallback.filter(F.admin_action == "status"))
 async def cb_admin_status(callback: CallbackQuery, lang: str, **kwargs) -> None:
     """Show system status."""
     # Check AI
-    ai_status = get_text("status_online", lang) if (ai_client and ai_client.is_available()) else get_text("status_offline", lang)
+    ai_status = get_text("status_online", lang) if (ai_module.ai_client and ai_module.ai_client.is_available()) else get_text("status_offline", lang)
 
     # Check FFmpeg
-    ffmpeg_available = await check_ffmpeg()
+    ffmpeg_available = (await check_ffmpeg())[0]
     ffmpeg_status = get_text("status_online", lang) if ffmpeg_available else get_text("status_offline", lang)
 
     # Check database
@@ -278,10 +273,10 @@ def format_users_list(users: list, page: int, total: int, lang: str) -> str:
     lines = [f"<b>{get_text('admin_users_list', lang)}</b> (Page {page + 1}, Total: {total})\n"]
 
     for i, user in enumerate(users, start=page * 20 + 1):
-        username = f"@{user['username']}" if user.get('username') else "N/A"
+        username = f"@{user.username}" if user.username else "N/A"
         lines.append(
-            f"{i}. <code>{user['id']}</code> | {username} | {user.get('first_name', '')} | "
-            f"Processed: {user.get('total_processed', 0)} | Last: {user.get('last_activity', 'Never')}"
+            f"{i}. <code>{user.id}</code> | {username} | {html.escape(user.first_name or '')} | "
+            f"Processed: {user.total_processed} | Last: {user.last_activity or 'Never'}"
         )
 
     return "\n".join(lines)

@@ -79,9 +79,10 @@ resolve_hostname = resolve_host
 def is_private_ip(ip_str: str) -> bool:
     try:
         ip = ipaddress.ip_address(ip_str)
-        return any(ip in network for network in PRIVATE_IP_RANGES)
     except ValueError:
         return True
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return any(ip in network for network in PRIVATE_IP_RANGES + [ipaddress.ip_network("100.64.0.0/10")])
 
 
 def is_blocked_port(port: int) -> bool:
@@ -114,7 +115,7 @@ class SSRFProtection:
 
         # Check for localhost/private hostnames
         host = parsed.hostname or ""
-        if host.lower() == "localhost" or host.lower().startswith("local"):
+        if host.lower() == "localhost" or host.lower().endswith(".localhost"):
             raise URLValidationError("Localhost URLs are not allowed")
 
         # Parse host and port
@@ -124,7 +125,7 @@ class SSRFProtection:
         host, port = result
 
         # Check for localhost in host
-        if host.lower() == "localhost" or host.startswith("127.") or host.startswith("10.") or host.startswith("192.168.") or host.startswith("172.") or host.startswith("169.254."):
+        if host.lower() == "localhost" or host.startswith("127."):
             raise URLValidationError(f"Access to private/internal addresses is not allowed")
 
         # Check blocked ports
@@ -144,7 +145,7 @@ class SSRFProtection:
         return True
 
     @classmethod
-    async def validate_url_security(url: str) -> tuple[bool, str | None]:
+    async def validate_url_security(cls, url: str) -> tuple[bool, str | None]:
         """
         Validate URL for SSRF protection.
         Returns (is_safe, error_message).

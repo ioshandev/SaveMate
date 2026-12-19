@@ -17,6 +17,7 @@ from bot.keyboards.inline import (
 )
 from bot.keyboards.callbacks import MediaActionCallback
 from database.repositories.history import HistoryRepository
+from database.repositories.users import UserRepository
 from services.media_downloader import download_direct_media, MediaDownloadError
 from bot.filters.link import LinkFilter
 
@@ -46,7 +47,7 @@ async def process_url(message: Message, url: str, db: Any, user: Any, lang: str)
         if not safe:
             raise URLValidationError(security_error or "Unsafe URL")
     except URLValidationError as e:
-        await message.reply(get_text("error_invalid_url", lang).format(error=str(e)))
+        await message.reply(get_text("error_invalid_url", lang).format(error=html.escape(str(e))))
         logger.warning("Invalid URL from user %d: %s - %s", user.id, url, e)
         return
 
@@ -70,11 +71,13 @@ async def process_url(message: Message, url: str, db: Any, user: Any, lang: str)
             user_id=user.id,
             platform=metadata.platform,
             url=url,
-            title=metadata.title,
+            title=metadata.title or url,
             action_type="url_processed",
             media_type=metadata.file_type or "unknown",
             thumbnail_url=metadata.thumbnail_url,
         )
+
+        await UserRepository(db).increment_processed(user.id)
 
         # Format response
         response = format_metadata(metadata, lang)
@@ -93,7 +96,7 @@ async def process_url(message: Message, url: str, db: Any, user: Any, lang: str)
     except Exception as e:
         logger.error("Error processing URL %s for user %d: %s", url, user.id, e)
         await processing_msg.edit_text(
-            get_text("error_processing", lang).format(error=str(e)),
+            get_text("error_processing", lang).format(error=html.escape(str(e))),
             reply_markup=get_back_keyboard("media", lang)
         )
 
@@ -106,10 +109,10 @@ def format_metadata(metadata: Any, lang: str) -> str:
     ]
 
     if metadata.title:
-        lines.append(f"📝 <b>Title:</b> {metadata.title[:100]}")
+        lines.append(f"📝 <b>Title:</b> {html.escape(metadata.title[:100])}")
 
     if metadata.author:
-        lines.append(f"👤 <b>Author:</b> {metadata.author}")
+        lines.append(f"👤 <b>Author:</b> {html.escape(metadata.author)}")
 
     if metadata.duration:
         lines.append(f"⏱ <b>Duration:</b> {format_duration(metadata.duration)}")

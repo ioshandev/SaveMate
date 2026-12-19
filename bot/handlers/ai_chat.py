@@ -14,7 +14,7 @@ from bot.keyboards.inline import (
     get_main_menu_keyboard,
 )
 from bot.keyboards.callbacks import AIChatCallback, MainMenuCallback
-from core.ai_client import ai_client
+from core import ai_client as ai_module
 
 logger = logging.getLogger(__name__)
 
@@ -46,25 +46,25 @@ async def cb_ai_assistant(callback: CallbackQuery, state: FSMContext, lang: str,
     await callback.answer()
 
 
-@router.message(AIChatStates.chatting, F.text)
+@router.message(F.chat.type == "private", F.text, ~F.text.startswith("/"))
 async def handle_ai_message(message: Message, state: FSMContext, lang: str, user: Any, **kwargs) -> None:
     """Handle AI chat messages."""
-    if not ai_client or not ai_client.is_available():
-        await message.reply(get_text("ai_not_configured", lang))
+    if not ai_module.ai_client or not ai_module.ai_client.is_available():
+        await message.reply(get_text("send_link", lang))
         return
 
     # Show typing indicator
     await message.bot.send_chat_action(message.chat.id, "typing")
 
     try:
-        response = await ai_client.chat_completion(
+        response = await ai_module.ai_client.chat_completion(
             user_id=user.id,
             message=message.text,
             system_prompt=SYSTEM_PROMPT,
         )
 
         if response:
-            await message.reply(response, parse_mode="HTML")
+            await message.reply(response[:4096], parse_mode=None)
         else:
             await message.reply(get_text("ai_error", lang))
 
@@ -76,8 +76,8 @@ async def handle_ai_message(message: Message, state: FSMContext, lang: str, user
 @router.callback_query(AIChatCallback.filter(F.chat_action == "clear_context"))
 async def cb_ai_clear_context(callback: CallbackQuery, state: FSMContext, lang: str, user: Any, **kwargs) -> None:
     """Clear AI chat context."""
-    if ai_client:
-        ai_client.clear_context(user.id)
+    if ai_module.ai_client:
+        ai_module.ai_client.clear_context(user.id)
     await callback.answer(get_text("ai_context_cleared", lang), show_alert=True)
 
 

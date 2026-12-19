@@ -1,10 +1,11 @@
 {
-  "installCommand": "if [ -d web_ui ]; then cd web_ui; fi && npm install",
-  "buildCommand": "if [ -d web_ui ]; then cd web_ui; fi && npm run build",
+  "framework": null,
+  "installCommand": "cd web_ui && npm ci",
+  "buildCommand": "cd web_ui && npm run build",
   "outputDirectory": "web_ui/dist",
-  "functions": {
-    "api/**/*.py": {
-      "maxDuration": 60
-    }
-  }
+  "functions": { "api/index.py": { "maxDuration": 60 } },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

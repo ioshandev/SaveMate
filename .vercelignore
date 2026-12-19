@@ -1,0 +1,4 @@
+web_ui/node_modules
+web_ui/dist
+tests
+storage/database.sqlite3

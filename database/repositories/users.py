@@ -34,6 +34,7 @@ class UserRepository:
         language_code: Optional[str] = "en"
     ) -> User:
         """Get existing user or create new one."""
+        language_code = "si" if (language_code or "").startswith("si") else "en"
         cursor = await self.db.execute(
             "SELECT * FROM users WHERE id = ?",
             (user_id,)

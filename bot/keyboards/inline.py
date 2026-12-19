@@ -4,6 +4,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from utils.texts import get_text
+from config import config
 from bot.keyboards.callbacks import (
     MainMenuCallback,
     BackCallback,
@@ -47,12 +48,13 @@ def get_main_menu_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
             callback_data=MainMenuCallback(action="navigate", section="video_tools").pack()
         )
     )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_ai_assistant", lang),
-            callback_data=MainMenuCallback(action="navigate", section="ai").pack()
+    if config.ai_api_key:
+        builder.row(
+            InlineKeyboardButton(
+                text=get_text("btn_ai_assistant", lang),
+                callback_data=MainMenuCallback(action="navigate", section="ai").pack()
+            )
         )
-    )
     builder.row(
         InlineKeyboardButton(
             text=get_text("btn_history", lang),
@@ -115,6 +117,7 @@ def get_media_result_keyboard(
                 callback_data=MediaActionCallback(action="download", platform=platform).pack()
             )
         )
+    builder.row(InlineKeyboardButton(text="⭐ Favorite", callback_data="fav:add"))
     builder.row(
         InlineKeyboardButton(
             text=get_text("btn_back", lang),
@@ -125,168 +128,34 @@ def get_media_result_keyboard(
 
 
 # Image Tools
-def get_image_tools_keyboard(file_id: str, lang: str = "en") -> InlineKeyboardMarkup:
+def _tool_keyboard(rows: list, lang: str) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_convert", lang),
-            callback_data=ImageToolCallback(action="select_tool", tool="convert", file_id=file_id).pack()
-        ),
-        InlineKeyboardButton(
-            text=get_text("btn_compress", lang),
-            callback_data=ImageToolCallback(action="select_tool", tool="compress", file_id=file_id).pack()
-        )
-    )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_info", lang),
-            callback_data=ImageToolCallback(action="select_tool", tool="info", file_id=file_id).pack()
-        )
-    )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_back", lang),
-            callback_data=BackCallback(action="back", target="main").pack()
-        )
-    )
+    for row in rows:
+        builder.row(*[InlineKeyboardButton(text=text, callback_data=data) for text, data in row])
+    builder.row(InlineKeyboardButton(
+        text=get_text("btn_back", lang),
+        callback_data=MainMenuCallback(action="menu", section="main").pack(),
+    ))
     return builder.as_markup()
 
 
-def get_image_convert_keyboard(file_id: str, lang: str = "en") -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    formats = ["JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF"]
-    for fmt in formats:
-        builder.row(
-            InlineKeyboardButton(
-                text=fmt,
-                callback_data=ImageConvertCallback(action="convert", format=fmt, file_id=file_id).pack()
-            )
-        )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_back", lang),
-            callback_data=ImageToolCallback(action="back", tool="main", file_id=file_id).pack()
-        )
-    )
-    return builder.as_markup()
+# The source file is read from the message the keyboard replies to.
+def get_image_tools_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
+    return _tool_keyboard([
+        [(f, f"img:convert:{f}") for f in ("JPEG", "PNG", "WEBP")],
+        [(f, f"img:convert:{f}") for f in ("GIF", "BMP", "TIFF")],
+        [("🗜 85%", "img:compress:high"), ("🗜 65%", "img:compress:medium"), ("🗜 40%", "img:compress:low")],
+        [(get_text("btn_info", lang), "img:info:x")],
+    ], lang)
 
 
-def get_image_compress_keyboard(file_id: str, lang: str = "en") -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    presets = [
-        ("high", "High (85%)"),
-        ("medium", "Medium (65%)"),
-        ("low", "Low (40%)"),
-        ("minimal", "Minimal (20%)"),
-    ]
-    for preset, label in presets:
-        builder.row(
-            InlineKeyboardButton(
-                text=label,
-                callback_data=ImageCompressCallback(action="compress", preset=preset, file_id=file_id).pack()
-            )
-        )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_back", lang),
-            callback_data=ImageToolCallback(action="back", tool="main", file_id=file_id).pack()
-        )
-    )
-    return builder.as_markup()
-
-
-# Video Tools
-def get_video_tools_keyboard(file_id: str, lang: str = "en") -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_video_compress", lang),
-            callback_data=VideoToolCallback(action="select_tool", tool="compress", file_id=file_id).pack()
-        ),
-        InlineKeyboardButton(
-            text=get_text("btn_video_convert", lang),
-            callback_data=VideoToolCallback(action="select_tool", tool="convert", file_id=file_id).pack()
-        )
-    )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_extract_audio", lang),
-            callback_data=VideoToolCallback(action="select_tool", tool="extract_audio", file_id=file_id).pack()
-        ),
-        InlineKeyboardButton(
-            text=get_text("btn_video_info", lang),
-            callback_data=VideoToolCallback(action="select_tool", tool="info", file_id=file_id).pack()
-        )
-    )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_back", lang),
-            callback_data=BackCallback(action="back", target="main").pack()
-        )
-    )
-    return builder.as_markup()
-
-
-def get_video_compress_keyboard(file_id: str, lang: str = "en") -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    presets = [
-        ("high", "High (CRF 18)"),
-        ("medium", "Medium (CRF 23)"),
-        ("low", "Low (CRF 28)"),
-        ("minimal", "Minimal (CRF 32)"),
-    ]
-    for preset, label in presets:
-        builder.row(
-            InlineKeyboardButton(
-                text=label,
-                callback_data=VideoCompressCallback(action="compress", preset=preset, file_id=file_id).pack()
-            )
-        )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_back", lang),
-            callback_data=VideoToolCallback(action="back", tool="main", file_id=file_id).pack()
-        )
-    )
-    return builder.as_markup()
-
-
-def get_video_convert_keyboard(file_id: str, lang: str = "en") -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    formats = ["mp4", "mov", "mkv", "webm", "avi"]
-    for fmt in formats:
-        builder.row(
-            InlineKeyboardButton(
-                text=fmt.upper(),
-                callback_data=VideoConvertCallback(action="convert", format=fmt, file_id=file_id).pack()
-            )
-        )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_back", lang),
-            callback_data=VideoToolCallback(action="back", tool="main", file_id=file_id).pack()
-        )
-    )
-    return builder.as_markup()
-
-
-def get_video_extract_audio_keyboard(file_id: str, lang: str = "en") -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    formats = ["mp3", "aac", "ogg", "flac", "wav", "m4a", "opus"]
-    for fmt in formats:
-        builder.row(
-            InlineKeyboardButton(
-                text=fmt.upper(),
-                callback_data=VideoExtractAudioCallback(action="extract", format=fmt, file_id=file_id).pack()
-            )
-        )
-    builder.row(
-        InlineKeyboardButton(
-            text=get_text("btn_back", lang),
-            callback_data=VideoToolCallback(action="back", tool="main", file_id=file_id).pack()
-        )
-    )
-    return builder.as_markup()
+def get_video_tools_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
+    return _tool_keyboard([
+        [("Compress", "vid:compress:medium"), ("Compress +", "vid:compress:low")],
+        [(f.upper(), f"vid:convert:{f}") for f in ("mp4", "webm", "mkv")],
+        [("🎵 MP3", "vid:audio:mp3"), ("🎵 M4A", "vid:audio:m4a")],
+        [(get_text("btn_video_info", lang), "vid:info:x")],
+    ], lang)
 
 
 # AI Assistant

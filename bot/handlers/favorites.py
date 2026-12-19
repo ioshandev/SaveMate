@@ -1,9 +1,10 @@
+import html
 import logging
 from typing import Any, Dict
 
 from aiogram import Router, F
 from aiogram.filters import Command
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, InlineKeyboardButton
 
 from utils.texts import get_text
 from bot.keyboards.inline import (
@@ -60,7 +61,17 @@ async def show_favorites_page(
     else:
         text = format_favorites_page(items, page, total, lang)
         keyboard = get_favorites_keyboard(page, has_next, total, lang)
+        keyboard.inline_keyboard[:0] = [
+            [InlineKeyboardButton(
+                text=f"❌ {(item.get('title') or 'Untitled')[:30]}",
+                callback_data=FavoritesCallback(action="remove", fav_action="remove", favorite_id=item["id"]).pack(),
+            )]
+            for item in items
+        ]
 
+    if isinstance(callback, Message):
+        await callback.answer(text, reply_markup=keyboard)
+        return
     await callback.message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
     await callback.answer()
 
@@ -70,14 +81,12 @@ def format_favorites_page(items: list, page: int, total: int, lang: str) -> str:
     lines = [f"<b>{get_text('favorites_title', lang)}</b> (Page {page + 1}, Total: {total})\n"]
 
     for i, item in enumerate(items, start=page * ITEMS_PER_PAGE + 1):
-        platform = item.get("platform", "unknown").title()
-        title = item.get("title", "Untitled")[:50]
-        media_type = item.get("media_type", "unknown")
-        created_at = item.get("created_at", "")
-
-        lines.append(
-            f"{i}. <b>{platform}</b> | {title} | {media_type} | {created_at}"
-        )
+        platform = (item.get("platform") or "link").title()
+        title = html.escape((item.get("title") or "Untitled")[:50])
+        url = item.get("original_url")
+        if url:
+            title = f'<a href="{html.escape(url, quote=True)}">{title}</a>'
+        lines.append(f"{i}. <b>{platform}</b> | {title}")
 
     return "\n".join(lines)
 
@@ -138,16 +147,25 @@ async def cb_favorite_view(
 
 def format_favorite_detail(favorite: dict, lang: str) -> str:
     """Format favorite detail for display."""
-    lines = [
+    return "\n".join([
         f"<b>{get_text('favorite_details', lang)}</b>",
-        f"🌐 <b>Platform:</b> {favorite.get('platform', 'unknown').title()}",
-        f"📝 <b>Title:</b> {favorite.get('title', 'Untitled')}",
-        f"📎 <b>Type:</b> {favorite.get('media_type', 'unknown')}",
-        f"🔗 <b>URL:</b> {favorite.get('url', 'N/A')}",
-        f"📅 <b>Added:</b> {favorite.get('created_at', 'Unknown')}",
-    ]
+        html.escape(favorite.get("title") or "Untitled"),
+        html.escape(favorite.get("original_url") or ""),
+    ])
 
-    if favorite.get("thumbnail_url"):
-        lines.append(f"🖼 <b>Thumbnail:</b> {favorite['thumbnail_url']}")
 
-    return "\n".join(lines)
+@router.callback_query(F.data == "fav:add")
+async def cb_favorite_add(callback: CallbackQuery, db: Any, user: Any, **kwargs) -> None:
+    message = callback.message
+    entities = getattr(message, "entities", None) or []
+    url = next((e.url for e in entities if e.type == "text_link" and e.url), None)
+    if not url:
+        await callback.answer("Send the link again.", show_alert=True)
+        return
+    repo = FavoritesRepository(db)
+    if await repo.is_favorite(user.id, url):
+        await callback.answer("Already in favorites ⭐")
+        return
+    title = next((line for line in (message.text or "").splitlines() if line.startswith("📝")), url)
+    await repo.add(user.id, "", "link", title=title.removeprefix("📝 Title: "), url=url)
+    await callback.answer("Added to favorites ⭐")

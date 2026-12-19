@@ -1,3 +1,4 @@
+import html
 import logging
 from typing import Any, Dict
 
@@ -61,6 +62,9 @@ async def show_history_page(
         text = format_history_page(items, page, total, lang)
         keyboard = get_history_keyboard(page, has_next, total, lang)
 
+    if isinstance(callback, Message):
+        await callback.answer(text, reply_markup=keyboard)
+        return
     await callback.message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
     await callback.answer()
 
@@ -70,14 +74,12 @@ def format_history_page(items: list, page: int, total: int, lang: str) -> str:
     lines = [f"<b>{get_text('history_title', lang)}</b> (Page {page + 1}, Total: {total})\n"]
 
     for i, item in enumerate(items, start=page * ITEMS_PER_PAGE + 1):
-        platform = item.get("platform", "unknown").title()
-        title = item.get("title", "Untitled")[:50]
-        media_type = item.get("media_type", "unknown")
-        created_at = item.get("created_at", "")
-
-        lines.append(
-            f"{i}. <b>{platform}</b> | {title} | {media_type} | {created_at}"
-        )
+        platform = (item.get("platform") or "link").title()
+        title = html.escape((item.get("title") or "Untitled")[:50])
+        url = item.get("original_url")
+        if url:
+            title = f'<a href="{html.escape(url, quote=True)}">{title}</a>'
+        lines.append(f"{i}. <b>{platform}</b> | {title}")
 
     return "\n".join(lines)
 

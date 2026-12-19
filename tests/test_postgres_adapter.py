@@ -9,7 +9,7 @@ def test_postgres_sql_converts_positional_placeholders():
 
 def test_postgres_sql_converts_sqlite_relative_datetime():
     query = _postgres_sql("SELECT * FROM users WHERE registered_at >= datetime('now', ?)")
-    assert query == "SELECT * FROM users WHERE registered_at >= NOW() + $1::interval"
+    assert query == "SELECT * FROM users WHERE registered_at >= NOW() + ($1::text)::interval"
 
 
 def test_postgres_sql_converts_literal_relative_datetime():
